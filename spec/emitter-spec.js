@@ -1,3 +1,6 @@
+const assert = require("node:assert/strict");
+const { afterEach, describe, it } = require("node:test");
+
 const Emitter = require("../lib/emitter");
 
 describe("Emitter", function () {
@@ -32,11 +35,11 @@ describe("Emitter", function () {
 
     emitter.emit("bar", 6);
 
-    expect(fooEvents).toEqual([
+    assert.deepEqual(fooEvents, [
       ["a", 1],
       ["a", 2],
     ]);
-    expect(barEvents).toEqual([
+    assert.deepEqual(barEvents, [
       ["c", 3],
       ["b", 3],
       ["c", 5],
@@ -47,14 +50,17 @@ describe("Emitter", function () {
 
   it("throws an exception when subscribing with a callback that isn't a function", function () {
     const emitter = new Emitter();
-    expect(() => emitter.on("foo", null)).toThrow();
-    expect(() => emitter.on("foo", "a")).toThrow();
+    assert.throws(() => emitter.on("foo", null));
+    assert.throws(() => emitter.on("foo", "a"));
   });
 
   it("throws an exception when subscribing on a disposed emitter", function () {
     const emitter = new Emitter();
     emitter.dispose();
-    expect(() => emitter.on("foo", function () {})).toThrowError("Emitter has been disposed");
+    assert.throws(
+      () => emitter.on("foo", function () {}),
+      (error) => error instanceof Error && error.message === "Emitter has been disposed",
+    );
   });
 
   it("can register a function more than once, and therefore will call it multiple times", function () {
@@ -66,7 +72,7 @@ describe("Emitter", function () {
     emitter.on("foo", fn);
     emitter.emit("foo");
 
-    expect(callCount).toEqual(2);
+    assert.deepEqual(callCount, 2);
   });
 
   it("allows all subscribers to be cleared out at once", function () {
@@ -79,7 +85,7 @@ describe("Emitter", function () {
 
     emitter.emit("foo", 1);
     emitter.emit("foo", 2);
-    expect(events).toEqual([]);
+    assert.deepEqual(events, []);
   });
 
   it("does not call handlers added during an emit for that same emit", function () {
@@ -98,47 +104,47 @@ describe("Emitter", function () {
     // The handler registered above joins the list, but not the copy this emit
     // is already iterating.
     emitter.emit("foo");
-    expect(events).toEqual(["first"]);
+    assert.deepEqual(events, ["first"]);
 
     emitter.emit("foo");
-    expect(events).toEqual(["first", "first", "added-during-emit"]);
+    assert.deepEqual(events, ["first", "first", "added-during-emit"]);
   });
 
   it("allows the listeners to be inspected", function () {
     const emitter = new Emitter();
 
     const disposable1 = emitter.on("foo", function () {});
-    expect(emitter.getEventNames()).toEqual(["foo"]);
-    expect(emitter.listenerCountForEventName("foo")).toBe(1);
-    expect(emitter.listenerCountForEventName("bar")).toBe(0);
-    expect(emitter.getTotalListenerCount()).toBe(1);
+    assert.deepEqual(emitter.getEventNames(), ["foo"]);
+    assert.equal(emitter.listenerCountForEventName("foo"), 1);
+    assert.equal(emitter.listenerCountForEventName("bar"), 0);
+    assert.equal(emitter.getTotalListenerCount(), 1);
 
     const disposable2 = emitter.on("bar", function () {});
-    expect(emitter.getEventNames()).toEqual(["foo", "bar"]);
-    expect(emitter.listenerCountForEventName("foo")).toBe(1);
-    expect(emitter.listenerCountForEventName("bar")).toBe(1);
-    expect(emitter.getTotalListenerCount()).toBe(2);
+    assert.deepEqual(emitter.getEventNames(), ["foo", "bar"]);
+    assert.equal(emitter.listenerCountForEventName("foo"), 1);
+    assert.equal(emitter.listenerCountForEventName("bar"), 1);
+    assert.equal(emitter.getTotalListenerCount(), 2);
 
     emitter.preempt("foo", function () {});
-    expect(emitter.getEventNames()).toEqual(["foo", "bar"]);
-    expect(emitter.listenerCountForEventName("foo")).toBe(2);
-    expect(emitter.listenerCountForEventName("bar")).toBe(1);
-    expect(emitter.getTotalListenerCount()).toBe(3);
+    assert.deepEqual(emitter.getEventNames(), ["foo", "bar"]);
+    assert.equal(emitter.listenerCountForEventName("foo"), 2);
+    assert.equal(emitter.listenerCountForEventName("bar"), 1);
+    assert.equal(emitter.getTotalListenerCount(), 3);
 
     disposable1.dispose();
-    expect(emitter.getEventNames()).toEqual(["foo", "bar"]);
-    expect(emitter.listenerCountForEventName("foo")).toBe(1);
-    expect(emitter.listenerCountForEventName("bar")).toBe(1);
-    expect(emitter.getTotalListenerCount()).toBe(2);
+    assert.deepEqual(emitter.getEventNames(), ["foo", "bar"]);
+    assert.equal(emitter.listenerCountForEventName("foo"), 1);
+    assert.equal(emitter.listenerCountForEventName("bar"), 1);
+    assert.equal(emitter.getTotalListenerCount(), 2);
 
     disposable2.dispose();
-    expect(emitter.getEventNames()).toEqual(["foo"]);
-    expect(emitter.listenerCountForEventName("foo")).toBe(1);
-    expect(emitter.listenerCountForEventName("bar")).toBe(0);
-    expect(emitter.getTotalListenerCount()).toBe(1);
+    assert.deepEqual(emitter.getEventNames(), ["foo"]);
+    assert.equal(emitter.listenerCountForEventName("foo"), 1);
+    assert.equal(emitter.listenerCountForEventName("bar"), 0);
+    assert.equal(emitter.getTotalListenerCount(), 1);
 
     emitter.clear();
-    expect(emitter.getTotalListenerCount()).toBe(0);
+    assert.equal(emitter.getTotalListenerCount(), 0);
   });
 
   describe("::once", function () {
@@ -148,7 +154,7 @@ describe("Emitter", function () {
       emitter.once("foo", () => (firedCount += 1));
       emitter.emit("foo");
       emitter.emit("foo");
-      expect(firedCount).toBe(1);
+      assert.equal(firedCount, 1);
     });
 
     it("invokes the handler with the emitted value", function () {
@@ -156,7 +162,7 @@ describe("Emitter", function () {
       let emittedValue = null;
       emitter.once("foo", (value) => (emittedValue = value));
       emitter.emit("foo", "bar");
-      expect(emittedValue).toBe("bar");
+      assert.equal(emittedValue, "bar");
     });
   });
 
@@ -166,16 +172,16 @@ describe("Emitter", function () {
       const disposable1 = emitter.on("foo", function () {});
       const disposable2 = emitter.once("foo", function () {});
       emitter.dispose();
-      expect(disposable1.disposed).toBe(true);
-      expect(disposable2.disposed).toBe(true);
+      assert.equal(disposable1.disposed, true);
+      assert.equal(disposable2.disposed, true);
     });
 
     it("doesn't keep track of disposed disposables", function () {
       const emitter = new Emitter();
       const disposable = emitter.on("foo", function () {});
-      expect(emitter.subscriptions.disposables.size).toBe(1);
+      assert.equal(emitter.subscriptions.disposables.size, 1);
       disposable.dispose();
-      expect(emitter.subscriptions.disposables.size).toBe(0);
+      assert.equal(emitter.subscriptions.disposables.size, 0);
     });
   });
 
@@ -190,8 +196,8 @@ describe("Emitter", function () {
         });
         emitter.on("foo", () => (handler2Fired = true));
 
-        expect(() => emitter.emit("foo")).toThrow();
-        expect(handler2Fired).toBe(false);
+        assert.throws(() => emitter.emit("foo"));
+        assert.equal(handler2Fired, false);
       });
     });
 
@@ -207,35 +213,35 @@ describe("Emitter", function () {
 
         let errorHandlerInvocations = [];
         const disposable1 = Emitter.onEventHandlerException(function (error) {
-          expect(error.message).toBe("bar");
+          assert.equal(error.message, "bar");
           errorHandlerInvocations.push(1);
         });
 
         const disposable2 = Emitter.onEventHandlerException(function (error) {
-          expect(error.message).toBe("bar");
+          assert.equal(error.message, "bar");
           errorHandlerInvocations.push(2);
         });
 
         emitter.emit("foo");
 
-        expect(errorHandlerInvocations).toEqual([1, 2]);
-        expect(handler2Fired).toBe(true);
+        assert.deepEqual(errorHandlerInvocations, [1, 2]);
+        assert.equal(handler2Fired, true);
 
         errorHandlerInvocations = [];
         handler2Fired = false;
 
         disposable1.dispose();
         emitter.emit("foo");
-        expect(errorHandlerInvocations).toEqual([2]);
-        expect(handler2Fired).toBe(true);
+        assert.deepEqual(errorHandlerInvocations, [2]);
+        assert.equal(handler2Fired, true);
 
         errorHandlerInvocations = [];
         handler2Fired = false;
 
         disposable2.dispose();
-        expect(() => emitter.emit("foo")).toThrow();
-        expect(errorHandlerInvocations).toEqual([]);
-        expect(handler2Fired).toBe(false);
+        assert.throws(() => emitter.emit("foo"));
+        assert.deepEqual(errorHandlerInvocations, []);
+        assert.equal(handler2Fired, false);
       });
     });
   });
@@ -255,7 +261,7 @@ describe("Emitter", function () {
       resolveHandler3();
       resolveHandler1();
 
-      await expectAsync(promise).toBeResolvedTo(undefined);
+      assert.equal(await promise, undefined);
     });
 
     it("rejects when any of the promises returned by handlers reject", async function () {
@@ -270,12 +276,15 @@ describe("Emitter", function () {
 
       rejectHandler1(new Error("Something bad happened"));
 
-      await expectAsync(promise).toBeRejectedWithError("Something bad happened");
+      await assert.rejects(
+        promise,
+        (error) => error instanceof Error && error.message === "Something bad happened",
+      );
     });
 
     it("resolves when the event has no handlers", async function () {
       const emitter = new Emitter();
-      await expectAsync(emitter.emitAsync("nobody-listening")).toBeResolvedTo(undefined);
+      assert.equal(await emitter.emitAsync("nobody-listening"), undefined);
     });
   });
 });

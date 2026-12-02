@@ -1,3 +1,6 @@
+const assert = require("node:assert/strict");
+const { beforeEach, describe, it } = require("node:test");
+
 const CompositeDisposable = require("../lib/composite-disposable");
 const Disposable = require("../lib/disposable");
 
@@ -14,9 +17,9 @@ describe("CompositeDisposable", function () {
     const composite = new CompositeDisposable(disposable1, disposable2);
     composite.dispose();
 
-    expect(composite.disposed).toBe(true);
-    expect(disposable1.disposed).toBe(true);
-    expect(disposable2.disposed).toBe(true);
+    assert.equal(composite.disposed, true);
+    assert.equal(disposable1.disposed, true);
+    assert.equal(disposable2.disposed, true);
   });
 
   it("allows disposables to be added and removed", function () {
@@ -28,10 +31,10 @@ describe("CompositeDisposable", function () {
 
     composite.dispose();
 
-    expect(composite.disposed).toBe(true);
-    expect(disposable1.disposed).toBe(false);
-    expect(disposable2.disposed).toBe(true);
-    expect(disposable3.disposed).toBe(false);
+    assert.equal(composite.disposed, true);
+    assert.equal(disposable1.disposed, false);
+    assert.equal(disposable2.disposed, true);
+    assert.equal(disposable3.disposed, false);
   });
 
   it("clears disposables without disposing them", function () {
@@ -39,9 +42,9 @@ describe("CompositeDisposable", function () {
     composite.clear();
     composite.dispose();
 
-    expect(composite.disposed).toBe(true);
-    expect(disposable1.disposed).toBe(false);
-    expect(disposable2.disposed).toBe(false);
+    assert.equal(composite.disposed, true);
+    assert.equal(disposable1.disposed, false);
+    assert.equal(disposable2.disposed, false);
   });
 
   it("has no effect once disposed", function () {
@@ -54,14 +57,16 @@ describe("CompositeDisposable", function () {
     composite.remove(disposable1);
     composite.clear();
 
-    expect(composite.disposables).toBe(null);
-    expect(disposable2.disposed).toBe(false);
+    assert.equal(composite.disposables, null);
+    assert.equal(disposable2.disposed, false);
   });
 
-  it("attempts every disposable and preserves one frozen failure unchanged", function () {
+  it("attempts every disposable and preserves one frozen failure unchanged", function ({ mock }) {
     const failure = Object.freeze(new Error("First resource failed"));
-    const first = jasmine.createSpy("first disposal").and.throwError(failure);
-    const second = jasmine.createSpy("second disposal");
+    const first = mock.fn(() => {
+      throw failure;
+    });
+    const second = mock.fn();
     const composite = new CompositeDisposable({ dispose: first }, { dispose: second });
 
     let actual;
@@ -70,15 +75,15 @@ describe("CompositeDisposable", function () {
     } catch (error) {
       actual = error;
     }
-    expect(actual).toBe(failure);
+    assert.equal(actual, failure);
 
-    expect(first).toHaveBeenCalledTimes(1);
-    expect(second).toHaveBeenCalledTimes(1);
-    expect(composite.disposed).toBe(true);
-    expect(composite.disposables).toBe(null);
-    expect(() => composite.dispose()).not.toThrow();
-    expect(first).toHaveBeenCalledTimes(1);
-    expect(second).toHaveBeenCalledTimes(1);
+    assert.equal(first.mock.callCount(), 1);
+    assert.equal(second.mock.callCount(), 1);
+    assert.equal(composite.disposed, true);
+    assert.equal(composite.disposables, null);
+    assert.doesNotThrow(() => composite.dispose());
+    assert.equal(first.mock.callCount(), 1);
+    assert.equal(second.mock.callCount(), 1);
   });
 
   it("collects multiple failures in disposal order after attempting successful resources too", function () {
@@ -107,13 +112,13 @@ describe("CompositeDisposable", function () {
       failure = error;
     }
 
-    expect(failure instanceof AggregateError).toBe(true);
-    expect(failure.errors).toEqual([firstFailure, lastFailure]);
-    expect(failure.cause).toBe(firstFailure);
-    expect(disposed).toEqual(["first", "middle", "last"]);
-    expect(composite.disposables).toBe(null);
-    expect(() => composite.dispose()).not.toThrow();
-    expect(disposed).toEqual(["first", "middle", "last"]);
+    assert.equal(failure instanceof AggregateError, true);
+    assert.deepEqual(failure.errors, [firstFailure, lastFailure]);
+    assert.equal(failure.cause, firstFailure);
+    assert.deepEqual(disposed, ["first", "middle", "last"]);
+    assert.equal(composite.disposables, null);
+    assert.doesNotThrow(() => composite.dispose());
+    assert.deepEqual(disposed, ["first", "middle", "last"]);
   });
 
   it("detaches the owned group before callbacks and remains inert during reentrant disposal", function () {
@@ -123,9 +128,9 @@ describe("CompositeDisposable", function () {
     let previousGroup;
     const first = new Disposable(() => {
       disposed.push("first");
-      expect(composite.disposed).toBe(true);
-      expect(composite.disposables).toBe(null);
-      expect(previousGroup.size).toBe(0);
+      assert.equal(composite.disposed, true);
+      assert.equal(composite.disposables, null);
+      assert.equal(previousGroup.size, 0);
       composite.dispose();
       composite.add(addedDuringCleanup);
       composite.remove(second);
@@ -142,16 +147,18 @@ describe("CompositeDisposable", function () {
     } catch (error) {
       actual = error;
     }
-    expect(actual).toBe(failure);
+    assert.equal(actual, failure);
 
-    expect(disposed).toEqual(["first", "second"]);
-    expect(first.disposed).toBe(true);
-    expect(second.disposed).toBe(true);
-    expect(addedDuringCleanup.disposed).toBe(false);
-    expect(composite.disposables).toBe(null);
+    assert.deepEqual(disposed, ["first", "second"]);
+    assert.equal(first.disposed, true);
+    assert.equal(second.disposed, true);
+    assert.equal(addedDuringCleanup.disposed, false);
+    assert.equal(composite.disposables, null);
   });
 
-  it("preserves a nested aggregate while still disposing the parent's remaining resources", function () {
+  it("preserves a nested aggregate while still disposing the parent's remaining resources", function ({
+    mock,
+  }) {
     const firstFailure = new Error("Nested first failed");
     const secondFailure = new Error("Nested second failed");
     const parentFailure = new Error("Parent resource failed");
@@ -167,7 +174,7 @@ describe("CompositeDisposable", function () {
         },
       },
     );
-    const disposed = jasmine.createSpy("parent final resource");
+    const disposed = mock.fn();
     const parent = new CompositeDisposable(
       nested,
       {
@@ -184,20 +191,22 @@ describe("CompositeDisposable", function () {
       failure = error;
     }
 
-    expect(failure instanceof AggregateError).toBe(true);
-    expect(failure.errors[0] instanceof AggregateError).toBe(true);
-    expect(failure.errors[0].errors).toEqual([firstFailure, secondFailure]);
-    expect(failure.errors[0].cause).toBe(firstFailure);
-    expect(failure.errors[1]).toBe(parentFailure);
-    expect(failure.cause).toBe(failure.errors[0]);
-    expect(disposed).toHaveBeenCalledTimes(1);
-    expect(nested.disposables).toBe(null);
-    expect(parent.disposables).toBe(null);
+    assert.equal(failure instanceof AggregateError, true);
+    assert.equal(failure.errors[0] instanceof AggregateError, true);
+    assert.deepEqual(failure.errors[0].errors, [firstFailure, secondFailure]);
+    assert.equal(failure.errors[0].cause, firstFailure);
+    assert.equal(failure.errors[1], parentFailure);
+    assert.equal(failure.cause, failure.errors[0]);
+    assert.equal(disposed.mock.callCount(), 1);
+    assert.equal(nested.disposables, null);
+    assert.equal(parent.disposables, null);
   });
 
   for (const failure of [undefined, null, false]) {
-    it(`preserves a single ${String(failure)} exception without skipping cleanup`, function () {
-      const disposed = jasmine.createSpy("remaining resource");
+    it(`preserves a single ${String(failure)} exception without skipping cleanup`, function ({
+      mock,
+    }) {
+      const disposed = mock.fn();
       const composite = new CompositeDisposable(
         {
           dispose: () => {
@@ -215,10 +224,10 @@ describe("CompositeDisposable", function () {
         actual = error;
       }
 
-      expect(thrown).toBe(true);
-      expect(actual).toBe(failure);
-      expect(disposed).toHaveBeenCalledTimes(1);
-      expect(composite.disposables).toBe(null);
+      assert.equal(thrown, true);
+      assert.equal(actual, failure);
+      assert.equal(disposed.mock.callCount(), 1);
+      assert.equal(composite.disposables, null);
     });
   }
 
@@ -226,23 +235,23 @@ describe("CompositeDisposable", function () {
     it("throws a TypeError when undefined", function () {
       const composite = new CompositeDisposable();
       const nonDisposable = undefined;
-      expect(() => composite.add(nonDisposable)).toThrowError(TypeError);
+      assert.throws(() => composite.add(nonDisposable), TypeError);
     });
 
     it("throws a TypeError when object missing .dispose()", function () {
       const composite = new CompositeDisposable();
       const nonDisposable = {};
-      expect(() => composite.add(nonDisposable)).toThrowError(TypeError);
+      assert.throws(() => composite.add(nonDisposable), TypeError);
     });
 
     it("throws a TypeError when object with non-function dispose", function () {
       const composite = new CompositeDisposable();
       const nonDisposable = { dispose: "not a function" };
-      expect(() => composite.add(nonDisposable)).toThrowError(TypeError);
+      assert.throws(() => composite.add(nonDisposable), TypeError);
     });
 
     it("throws a TypeError when constructed with one", function () {
-      expect(() => new CompositeDisposable({})).toThrowError(TypeError);
+      assert.throws(() => new CompositeDisposable({}), TypeError);
     });
   });
 });

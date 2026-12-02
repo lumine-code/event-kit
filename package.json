@@ -20,7 +20,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "test": "jasmine",
+    "test": "node --test \"spec/**/*[sS]pec.js\"",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "format": "prettier --write ."
   },
@@ -52,12 +52,6 @@
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-n": "^18.6.0",
     "globals": "^17.14.0",
-    "jasmine": "^7.0.0",
     "prettier": "^3.10.1"
-  },
-  "overrides": {
-    "jasmine@^7.0.0": {
-      "glob": "14.0.7"
-    }
   }
 }

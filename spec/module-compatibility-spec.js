@@ -1,3 +1,6 @@
+const assert = require("node:assert/strict");
+const { afterEach, before, describe, it } = require("node:test");
+
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -8,21 +11,21 @@ const commonjs = require(packageName);
 describe("module compatibility", () => {
   let esm;
 
-  beforeAll(async () => {
+  before(async () => {
     esm = await import(packageName);
   });
 
   it("routes CommonJS to the established implementation", () => {
-    expect(manifest.main).toBe("./lib/event-kit.js");
-    expect(manifest.exports["."].require).toBe("./lib/event-kit.js");
-    expect(manifest.exports["."].default).toBe("./lib/event-kit.js");
-    expect(commonjs.Disposable).toBe(require("../lib/disposable"));
-    expect(commonjs.CompositeDisposable).toBe(require("../lib/composite-disposable"));
-    expect(commonjs.Emitter).toBe(require("../lib/emitter"));
+    assert.equal(manifest.main, "./lib/event-kit.js");
+    assert.equal(manifest.exports["."].require, "./lib/event-kit.js");
+    assert.equal(manifest.exports["."].default, "./lib/event-kit.js");
+    assert.equal(commonjs.Disposable, require("../lib/disposable"));
+    assert.equal(commonjs.CompositeDisposable, require("../lib/composite-disposable"));
+    assert.equal(commonjs.Emitter, require("../lib/emitter"));
   });
 
   it("exposes equivalent named and default ES module exports", () => {
-    expect(esm.default).toEqual({
+    assert.deepEqual(esm.default, {
       CompositeDisposable: esm.CompositeDisposable,
       Disposable: esm.Disposable,
       Emitter: esm.Emitter,
@@ -31,14 +34,14 @@ describe("module compatibility", () => {
 
   it("exposes the same class surface in both formats", () => {
     for (const name of ["Disposable", "CompositeDisposable", "Emitter"]) {
-      expect(ownNames(esm[name])).toEqual(ownNames(commonjs[name]));
-      expect(ownNames(esm[name].prototype)).toEqual(ownNames(commonjs[name].prototype));
+      assert.deepEqual(ownNames(esm[name]), ownNames(commonjs[name]));
+      assert.deepEqual(ownNames(esm[name].prototype), ownNames(commonjs[name].prototype));
     }
   });
 
   it("routes extensionless subpaths by module format", async () => {
-    expect(require(`${packageName}/lib/disposable`)).toBe(commonjs.Disposable);
-    expect((await import(`${packageName}/lib/disposable`)).default).toBe(esm.Disposable);
+    assert.equal(require(`${packageName}/lib/disposable`), commonjs.Disposable);
+    assert.equal((await import(`${packageName}/lib/disposable`)).default, esm.Disposable);
   });
 
   for (const [format, load] of [
@@ -48,7 +51,7 @@ describe("module compatibility", () => {
     describe(format, () => {
       let eventKit;
 
-      beforeAll(async () => {
+      before(async () => {
         eventKit = await load();
       });
 
@@ -61,16 +64,16 @@ describe("module compatibility", () => {
         let disposalCount = 0;
         const disposable = new eventKit.Disposable(() => disposalCount++);
 
-        expect(eventKit.Disposable.isDisposable(disposable)).toBeTrue();
-        expect(eventKit.Disposable.isDisposable({ dispose() {} })).toBeTrue();
-        expect(eventKit.Disposable.isDisposable({})).toBeFalse();
+        assert.equal(eventKit.Disposable.isDisposable(disposable), true);
+        assert.equal(eventKit.Disposable.isDisposable({ dispose() {} }), true);
+        assert.equal(eventKit.Disposable.isDisposable({}), false);
 
         disposable.dispose();
         disposable.dispose();
 
-        expect(disposalCount).toBe(1);
-        expect(disposable.disposed).toBeTrue();
-        expect(disposable.disposalAction).toBeNull();
+        assert.equal(disposalCount, 1);
+        assert.equal(disposable.disposed, true);
+        assert.equal(disposable.disposalAction, null);
       });
 
       it("groups, removes, clears, and disposes subscriptions", () => {
@@ -85,20 +88,20 @@ describe("module compatibility", () => {
         subscriptions.dispose();
         subscriptions.dispose();
 
-        expect(disposed).toEqual(["second", "third"]);
-        expect(first.disposed).toBeFalse();
-        expect(subscriptions.disposed).toBeTrue();
+        assert.deepEqual(disposed, ["second", "third"]);
+        assert.equal(first.disposed, false);
+        assert.equal(subscriptions.disposed, true);
       });
 
       it("rejects invalid subscriptions and remains inert after disposal", () => {
         const subscriptions = new eventKit.CompositeDisposable();
-        expect(() => subscriptions.add({})).toThrowError(TypeError);
+        assert.throws(() => subscriptions.add({}), TypeError);
 
         subscriptions.dispose();
-        expect(() => subscriptions.add(new eventKit.Disposable())).not.toThrow();
-        expect(() => subscriptions.remove({})).not.toThrow();
-        expect(() => subscriptions.clear()).not.toThrow();
-        expect(subscriptions.disposables).toBeNull();
+        assert.doesNotThrow(() => subscriptions.add(new eventKit.Disposable()));
+        assert.doesNotThrow(() => subscriptions.remove({}));
+        assert.doesNotThrow(() => subscriptions.clear());
+        assert.equal(subscriptions.disposables, null);
       });
 
       it("completes group cleanup before rethrowing an unchanged disposal failure", () => {
@@ -106,7 +109,7 @@ describe("module compatibility", () => {
         const calls = [];
         const first = new eventKit.Disposable(() => {
           calls.push("first");
-          expect(subscriptions.disposables).toBeNull();
+          assert.equal(subscriptions.disposables, null);
           subscriptions.dispose();
           throw failure;
         });
@@ -119,19 +122,19 @@ describe("module compatibility", () => {
         } catch (error) {
           actual = error;
         }
-        expect(actual).toBe(failure);
+        assert.equal(actual, failure);
 
-        expect(calls).toEqual(["first", "last"]);
-        expect(first.disposed).toBeTrue();
-        expect(last.disposed).toBeTrue();
-        expect(subscriptions.disposables).toBeNull();
-        expect(() => subscriptions.dispose()).not.toThrow();
+        assert.deepEqual(calls, ["first", "last"]);
+        assert.equal(first.disposed, true);
+        assert.equal(last.disposed, true);
+        assert.equal(subscriptions.disposables, null);
+        assert.doesNotThrow(() => subscriptions.dispose());
       });
 
-      it("reports multiple group cleanup errors in order with the first as cause", () => {
+      it("reports multiple group cleanup errors in order with the first as cause", ({ mock }) => {
         const firstFailure = Object.freeze(new Error("First failed"));
         const lastFailure = new Error("Last failed");
-        const clean = jasmine.createSpy("clean remaining resource");
+        const clean = mock.fn();
         const subscriptions = new eventKit.CompositeDisposable(
           new eventKit.Disposable(() => {
             throw firstFailure;
@@ -148,11 +151,11 @@ describe("module compatibility", () => {
           failure = error;
         }
 
-        expect(failure instanceof AggregateError).toBeTrue();
-        expect(failure.errors).toEqual([firstFailure, lastFailure]);
-        expect(failure.cause).toBe(firstFailure);
-        expect(clean).toHaveBeenCalledTimes(1);
-        expect(subscriptions.disposables).toBeNull();
+        assert.equal(failure instanceof AggregateError, true);
+        assert.deepEqual(failure.errors, [firstFailure, lastFailure]);
+        assert.equal(failure.cause, firstFailure);
+        assert.equal(clean.mock.callCount(), 1);
+        assert.equal(subscriptions.disposables, null);
       });
 
       it("delivers ordered synchronous events and disposable subscriptions", () => {
@@ -166,9 +169,9 @@ describe("module compatibility", () => {
         regular.dispose();
         emitter.emit("change", 2);
 
-        expect(received).toEqual(["preempt:1", "regular:1", "once:1", "preempt:2"]);
-        expect(emitter.listenerCountForEventName("change")).toBe(1);
-        expect(emitter.getEventNames()).toEqual(["change"]);
+        assert.deepEqual(received, ["preempt:1", "regular:1", "once:1", "preempt:2"]);
+        assert.equal(emitter.listenerCountForEventName("change"), 1);
+        assert.deepEqual(emitter.getEventNames(), ["change"]);
       });
 
       it("uses an emission snapshot and rejects subscriptions after disposal", () => {
@@ -180,10 +183,13 @@ describe("module compatibility", () => {
         });
 
         emitter.emit("change");
-        expect(received).toEqual(["existing"]);
+        assert.deepEqual(received, ["existing"]);
 
         emitter.dispose();
-        expect(() => emitter.on("change", () => {})).toThrowError("Emitter has been disposed");
+        assert.throws(
+          () => emitter.on("change", () => {}),
+          (error) => error instanceof Error && error.message === "Emitter has been disposed",
+        );
       });
 
       it("routes handler exceptions only while an exception observer is present", () => {
@@ -202,11 +208,14 @@ describe("module compatibility", () => {
         });
         emitter.emit("change");
 
-        expect(errors).toEqual(["broken handler"]);
-        expect(continued).toBeTrue();
+        assert.deepEqual(errors, ["broken handler"]);
+        assert.equal(continued, true);
 
         subscription.dispose();
-        expect(() => emitter.emit("change")).toThrowError("broken handler");
+        assert.throws(
+          () => emitter.emit("change"),
+          (error) => error instanceof Error && error.message === "broken handler",
+        );
       });
 
       it("waits for asynchronous handlers", async () => {
@@ -219,7 +228,7 @@ describe("module compatibility", () => {
 
         await emitter.emitAsync("change", "complete");
 
-        expect(received).toEqual(["complete"]);
+        assert.deepEqual(received, ["complete"]);
       });
 
       it("propagates asynchronous handler rejection", async () => {
@@ -228,7 +237,10 @@ describe("module compatibility", () => {
           throw new Error("async failure");
         });
 
-        await expectAsync(emitter.emitAsync("change")).toBeRejectedWithError("async failure");
+        await assert.rejects(
+          emitter.emitAsync("change"),
+          (error) => error instanceof Error && error.message === "async failure",
+        );
       });
     });
   }
@@ -243,11 +255,11 @@ describe("module compatibility", () => {
 
     for (const modulePath of modulePaths) {
       const source = fs.readFileSync(path.join(__dirname, "..", "lib", modulePath), "utf8");
-      expect(source).not.toMatch(/\brequire\s*\(/);
-      expect(source).not.toMatch(/\bmodule\.exports\b/);
-      expect(source).not.toMatch(/(?:from|import)\s+["']node:/);
+      assert.doesNotMatch(source, /\brequire\s*\(/);
+      assert.doesNotMatch(source, /\bmodule\.exports\b/);
+      assert.doesNotMatch(source, /(?:from|import)\s+["']node:/);
       for (const match of source.matchAll(/from\s+["']([^"']+)["']/g)) {
-        expect(match[1]).toMatch(/^\.\/.+\.mjs$/);
+        assert.match(match[1], /^\.\/.+\.mjs$/);
       }
     }
   });

@@ -1,26 +1,29 @@
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
+
 const Disposable = require("../lib/disposable");
 
 describe("Disposable", function () {
   it("does not try to execute disposalAction when it is not a function", function () {
     const disposalAction = {};
     const disposable = new Disposable(disposalAction);
-    expect(disposable.disposalAction).toBe(disposalAction);
+    assert.equal(disposable.disposalAction, disposalAction);
 
     disposable.dispose();
-    expect(disposable.disposalAction).toBe(null);
+    assert.equal(disposable.disposalAction, null);
   });
 
-  it("dereferences the disposalAction once dispose() is invoked", function () {
-    const disposalAction = jasmine.createSpy("dummy");
+  it("dereferences the disposalAction once dispose() is invoked", function ({ mock }) {
+    const disposalAction = mock.fn();
     const disposable = new Disposable(disposalAction);
-    expect(disposable.disposalAction).toBe(disposalAction);
+    assert.equal(disposable.disposalAction, disposalAction);
 
     disposable.dispose();
-    expect(disposalAction.calls.count()).toBe(1);
-    expect(disposable.disposalAction).toBe(null);
+    assert.equal(disposalAction.mock.callCount(), 1);
+    assert.equal(disposable.disposalAction, null);
 
     disposable.dispose();
-    expect(disposalAction.calls.count()).toBe(1);
+    assert.equal(disposalAction.mock.callCount(), 1);
   });
 
   it("can be extended by a subclass", function () {
@@ -31,18 +34,18 @@ describe("Disposable", function () {
       actionCalled = true;
     });
     disposable.dispose();
-    expect(actionCalled).toBe(true);
+    assert.equal(actionCalled, true);
   });
 
   describe(".isDisposable(object)", function () {
     it("true if the object implements the ::dispose function", function () {
-      expect(Disposable.isDisposable(new Disposable(function () {}))).toBe(true);
-      expect(Disposable.isDisposable({ dispose() {} })).toBe(true);
+      assert.equal(Disposable.isDisposable(new Disposable(function () {})), true);
+      assert.equal(Disposable.isDisposable({ dispose() {} }), true);
 
-      expect(Disposable.isDisposable(null)).toBe(false);
-      expect(Disposable.isDisposable(undefined)).toBe(false);
-      expect(Disposable.isDisposable({ foo() {} })).toBe(false);
-      expect(Disposable.isDisposable({ dispose: 1 })).toBe(false);
+      assert.equal(Disposable.isDisposable(null), false);
+      assert.equal(Disposable.isDisposable(undefined), false);
+      assert.equal(Disposable.isDisposable({ foo() {} }), false);
+      assert.equal(Disposable.isDisposable({ dispose: 1 }), false);
     });
   });
 });
