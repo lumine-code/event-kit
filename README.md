@@ -13,8 +13,8 @@ These are the building blocks applications and packages use to expose evented AP
 - **Duck-typed contract**: `Disposable.isDisposable()` accepts any object with a `dispose()` method, so disposables cross package boundaries without sharing a class.
 - **Emitter**: registers handlers by event name and returns a disposable for each subscription.
 - **Ordered delivery**: `preempt()` puts a handler ahead of the ones already registered, and `once()` unsubscribes after the first call.
-- **Async emission**: `emitAsync()` resolves once every handler's returned promise has settled.
-- **Exception handling**: `Emitter.onEventHandlerException()` routes handler exceptions to registered observers instead of aborting the remaining handlers.
+- **Async emission**: `emitAsync()` calls each handler and resolves when all handlers succeed. It rejects if a handler throws or returns a rejected promise.
+- **Exception handling**: `Emitter.onEventHandlerException()` reports synchronous exceptions from `emit()` while allowing the remaining handlers to run.
 
 ## Installation
 

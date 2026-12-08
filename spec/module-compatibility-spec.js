@@ -242,6 +242,35 @@ describe("module compatibility", () => {
           (error) => error instanceof Error && error.message === "async failure",
         );
       });
+
+      it("rejects a synchronous handler exception even with exception observers registered", async () => {
+        const emitter = new eventKit.Emitter();
+        const failure = new Error("sync failure");
+        const errors = [];
+        const received = [];
+        const registration = eventKit.Emitter.onEventHandlerException((error) =>
+          errors.push(error),
+        );
+        emitter.on("change", () => {
+          emitter.clear();
+          throw failure;
+        });
+        emitter.on("change", async (value) => {
+          received.push(value);
+          throw new Error("later failure");
+        });
+
+        try {
+          await assert.rejects(
+            emitter.emitAsync("change", "delivered"),
+            (error) => error === failure,
+          );
+          assert.deepEqual(received, ["delivered"]);
+          assert.deepEqual(errors, []);
+        } finally {
+          registration.dispose();
+        }
+      });
     });
   }
 
