@@ -243,6 +243,40 @@ describe("module compatibility", () => {
         );
       });
 
+      it("waits for all started handlers before propagating the first rejection", async () => {
+        const emitter = new eventKit.Emitter();
+        const pending = Promise.withResolvers();
+        const failing = Promise.withResolvers();
+        const failure = new Error("first rejection");
+        const received = [];
+        emitter.on("change", () => {
+          received.push("pending");
+          return pending.promise;
+        });
+        emitter.on("change", () => {
+          received.push("failing");
+          return failing.promise;
+        });
+
+        let reported = false;
+        const rejected = assert.rejects(
+          emitter.emitAsync("change").catch((error) => {
+            reported = true;
+            throw error;
+          }),
+          (error) => error === failure,
+        );
+        failing.reject(failure);
+        try {
+          assert.deepEqual(received, ["pending", "failing"]);
+          await new Promise(setImmediate);
+          assert.equal(reported, false);
+        } finally {
+          pending.reject(new Error("second rejection"));
+          await rejected;
+        }
+      });
+
       it("rejects a synchronous handler exception even with exception observers registered", async () => {
         const emitter = new eventKit.Emitter();
         const failure = new Error("sync failure");

@@ -264,17 +264,19 @@ describe("Emitter", function () {
       assert.equal(await promise, undefined);
     });
 
-    it("rejects when any of the promises returned by handlers reject", async function () {
+    it("rejects if a handler fails and the remaining handlers succeed", async function () {
       const emitter = new Emitter();
 
       let rejectHandler1 = null;
+      let resolveHandler3 = null;
       emitter.on("foo", () => new Promise((resolve, reject) => (rejectHandler1 = reject)));
       emitter.on("foo", function () {});
-      emitter.on("foo", () => new Promise(function () {}));
+      emitter.on("foo", () => new Promise((resolve) => (resolveHandler3 = resolve)));
 
       const promise = emitter.emitAsync("foo");
 
       rejectHandler1(new Error("Something bad happened"));
+      resolveHandler3();
 
       await assert.rejects(
         promise,
